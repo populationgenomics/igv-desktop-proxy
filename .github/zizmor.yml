@@ -1,0 +1,5 @@
+rules:
+  # Dependabot version updates run without a cooldown by choice.
+  # Security updates ignore cooldown either way.
+  dependabot-cooldown:
+    disable: true
