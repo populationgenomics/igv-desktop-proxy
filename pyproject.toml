@@ -1,6 +1,6 @@
 [project]
 name = "igv-desktop-proxy"
-version = "1.1.0"
+version = "1.2.0"
 readme = "README.md"
 requires-python = ">=3.11,<3.15"
 dependencies = [
