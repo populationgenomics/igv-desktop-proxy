@@ -1,4 +1,4 @@
-FROM mirror.gcr.io/library/python:3.11
+FROM mirror.gcr.io/library/python:3.14
 COPY --from=ghcr.io/astral-sh/uv:0.8.22 /uv /uvx /bin/
 
 ENV PORT=8080
