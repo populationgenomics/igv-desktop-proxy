@@ -135,6 +135,9 @@ class UserIdentityResolver:
 
         return None
 
+    # tokeninfo, not userinfo: userinfo accepts any Google token carrying the user's email,
+    # so another app the user signed in to could replay its token here. tokeninfo returns
+    # azp/aud, letting us accept only tokens issued to the allow-listed IGV OAuth clients.
     async def fetch_token_info(self) -> dict | None:
         """Fetch token info from Google's tokeninfo endpoint, or None on a failure worth retrying."""
         try:
