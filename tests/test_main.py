@@ -9,7 +9,7 @@ from pytest_asyncio import fixture
 
 from server.main import app
 from server.utils.constants import FORBIDDEN_DETAIL
-from tests.helpers import PROXY_TOKEN, ProxyTransport
+from tests.helpers import OTHER_CLIENT_ID, PROXY_TOKEN, ProxyTransport
 
 CALLER_HEADERS = {'Authorization': 'Bearer token123'}
 INDEX_PATH = '/mybucket/path/to/file.cram.crai'
@@ -120,9 +120,9 @@ class TestMainAPI:
     def test_unverified_email_is_refused(self, email_verified: bool | None):
         """Test an email the proxy cannot vouch for is refused, false and absent alike."""
         if email_verified is None:
-            del self.transport.userinfo['email_verified']
+            del self.transport.tokeninfo['email_verified']
         else:
-            self.transport.userinfo['email_verified'] = email_verified
+            self.transport.tokeninfo['email_verified'] = email_verified
 
         response = self.proxy_api.get(INDEX_PATH, headers=CALLER_HEADERS)
 
@@ -131,7 +131,7 @@ class TestMainAPI:
 
     def test_token_without_an_email_claim_is_refused(self):
         """Test a token carrying no email cannot be authorized against an email-keyed map."""
-        del self.transport.userinfo['email']
+        del self.transport.tokeninfo['email']
 
         response = self.proxy_api.get(INDEX_PATH, headers=CALLER_HEADERS)
 
@@ -139,8 +139,19 @@ class TestMainAPI:
         assert self.transport.gcs_requests == []
 
     def test_invalid_token_is_refused_without_caching_none(self):
-        """Test a token userinfo rejects 401s, and writes nothing into the identity cache."""
-        self.transport.userinfo = {'error': 'invalid_request', 'error_description': 'Invalid Credentials'}
+        """Test a token tokeninfo rejects 401s, and writes nothing into the identity cache."""
+        self.transport.tokeninfo = {'error': 'invalid_request', 'error_description': 'Invalid Credentials'}
+
+        response = self.proxy_api.get(INDEX_PATH, headers=CALLER_HEADERS)
+
+        assert response.status_code == HTTPStatus.UNAUTHORIZED
+        assert self.transport.gcs_requests == []
+        assert not [call for call in self.redis_client.set.call_args_list if call.args[0].startswith('token_hash')]
+
+    def test_token_from_another_oauth_client_is_refused(self):
+        """Test a listed user's token, issued to an app that isn't IGV, can't be replayed here."""
+        self.transport.tokeninfo['azp'] = OTHER_CLIENT_ID
+        self.transport.tokeninfo['aud'] = OTHER_CLIENT_ID
 
         response = self.proxy_api.get(INDEX_PATH, headers=CALLER_HEADERS)
 
@@ -285,6 +296,26 @@ class TestLifespan:
             patch('server.main.IgvProxyAccessList', return_value=mock_access_list),
             patch('server.main.ProxyCredentials', return_value=mock_proxy_credentials),
             pytest.raises(RuntimeError, match='IGV_PROXY_CONFIG_PROJECT'),
+            TestClient(app),
+        ):
+            pass  # pragma: no cover
+
+    @pytest.mark.usefixtures('proxy_env')
+    @pytest.mark.parametrize('client_ids', ['', ' , ,'])
+    def test_startup_fails_without_allowed_client_ids(
+        self,
+        client_ids: str,
+        monkeypatch: pytest.MonkeyPatch,
+        mock_access_list: MagicMock,
+        mock_proxy_credentials: MagicMock,
+    ):
+        """Test an empty client allow-list is a deploy failure, not a proxy that refuses everyone."""
+        monkeypatch.setenv('IGV_PROXY_ALLOWED_CLIENT_IDS', client_ids)
+
+        with (
+            patch('server.main.IgvProxyAccessList', return_value=mock_access_list),
+            patch('server.main.ProxyCredentials', return_value=mock_proxy_credentials),
+            pytest.raises(RuntimeError, match='IGV_PROXY_ALLOWED_CLIENT_IDS'),
             TestClient(app),
         ):
             pass  # pragma: no cover

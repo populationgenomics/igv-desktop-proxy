@@ -8,6 +8,7 @@ from server.services.access_list import IgvProxyAccessList
 from server.services.proxy_credentials import ProxyCredentials
 from server.services.rate_limit_store import RateLimitRedisClient
 from server.utils.constants import (
+    IGV_PROXY_ALLOWED_CLIENT_IDS_ENV,
     IGV_PROXY_CONFIG_PROJECT_ENV,
     REDIS_DEFAULT_CONFIGS,
 )
@@ -39,6 +40,22 @@ def get_proxy_credentials(request: Request) -> ProxyCredentials:
     if request.app.state.proxy_credentials is None:
         raise RuntimeError('Proxy credentials not initialized.')
     return request.app.state.proxy_credentials
+
+
+def get_allowed_client_ids(request: Request) -> frozenset[str]:
+    """Retrieve the OAuth client IDs whose access tokens the proxy accepts."""
+    if not request.app.state.allowed_client_ids:
+        raise RuntimeError('Allowed client IDs not initialized.')
+    return request.app.state.allowed_client_ids
+
+
+def read_allowed_client_ids() -> frozenset[str]:
+    """Return the OAuth client IDs whose access tokens the proxy accepts. Required: none means no one."""
+    raw = os.environ.get(IGV_PROXY_ALLOWED_CLIENT_IDS_ENV, '')
+    client_ids = frozenset(client_id.strip() for client_id in raw.split(',') if client_id.strip())
+    if not client_ids:
+        raise RuntimeError(f'{IGV_PROXY_ALLOWED_CLIENT_IDS_ENV} must list the OAuth client IDs IGV signs in with.')
+    return client_ids
 
 
 def read_config_project_id() -> str:

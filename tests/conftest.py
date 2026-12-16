@@ -17,7 +17,7 @@ from server.utils.connections import (
     get_proxy_credentials,
     get_redis_client,
 )
-from tests.helpers import PROXY_TOKEN, ProxyTransport
+from tests.helpers import ALLOWED_CLIENT_ID, PROXY_TOKEN, ProxyTransport
 
 CONFIG_PROJECT = 'cpg-igv-proxy-test'
 
@@ -73,6 +73,7 @@ def mock_proxy_credentials() -> MagicMock:
 def proxy_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Set the deployment configuration the app requires at startup."""
     monkeypatch.setenv('IGV_PROXY_CONFIG_PROJECT', CONFIG_PROJECT)
+    monkeypatch.setenv('IGV_PROXY_ALLOWED_CLIENT_IDS', ALLOWED_CLIENT_ID)
 
 
 @pytest.fixture

@@ -12,7 +12,7 @@ uv run pytest tests/
 
 ## Manual end-to-end test
 
-The unit tests mock Google. This checks the real wiring: userinfo, the `igv-proxy-config` secret,
+The unit tests mock Google. This checks the real wiring: tokeninfo, the `igv-proxy-config` secret,
 the proxy service account's bucket IAM and GCS itself. It runs the proxy locally as the dev proxy
 service account, so you need `gcloud`, `docker` and `jq`, and permission to grant IAM on that
 service account and the buckets under test.
@@ -37,12 +37,29 @@ account. It prints a command to restore the access map afterwards. Keep it.
 
 ```bash
 docker run --name igv-dsk-proxy-test -d -p 6379:6379 redis:7.2
+export IGV_PROXY_ALLOWED_CLIENT_IDS=<dev IGV OAuth client ID>   # the dev PULUMI_CONFIG_ALLOWED_CLIENT_IDS secret
 IGV_PROXY_CONFIG_PROJECT=$DEV_PROJECT uv run uvicorn --port 8080 --host localhost server.main:app
 ```
 
-### 3. Run the checks
+### 3. Get a token from the dev IGV OAuth client
 
-In a second terminal, with the same variables exported:
+Open a second terminal with the same variables exported; the rest runs there, as the first is
+running the proxy.
+
+The proxy refuses tokens from any OAuth client but the ones in `IGV_PROXY_ALLOWED_CLIENT_IDS`,
+so `gcloud auth print-access-token` won't do: `smoke.sh` uses that one to check it gets a 401.
+Mint one through the dev IGV client instead, with the same credentials file IGV downloads from
+the OAuth provisioning URL (the dev file is on the *IGV Desktop OAuth credentials file*
+Confluence page):
+
+```bash
+export TOKEN=$(uv run python tests/manual/mint_token.py <dev-igv-oauth-credentials.json>)
+```
+
+It opens Google's sign-in page and asks only for `openid email`, as IGV does. Sign in as the
+account `setup.sh` added to the access map. The token lasts an hour.
+
+### 4. Run the checks
 
 ```bash
 bash tests/manual/smoke.sh
@@ -52,7 +69,7 @@ Every line should read `PASS`. To check another bucket, rerun with `BUCKET` and 
 at it, e.g. `BUCKET=app-test-data-bucket CRAM=<path> bash tests/manual/smoke.sh`. Then load the
 CRAM through IGV Desktop (see the main [README](../README.md#testing-the-igv-desktop-python-proxy-locally)) and check reads appear.
 
-### 4. Clean up
+### 5. Clean up
 
 ```bash
 <restore command printed by setup.sh>
@@ -70,5 +87,6 @@ docker rm -f igv-dsk-proxy-test
 |---|---|
 | `gcloud` hangs | DNS. `dig +short oauth2.googleapis.com` should answer instantly. |
 | `iam.serviceAccounts.getAccessToken denied` | You lack Token Creator on the service account. Ask a dev project admin. |
+| `401` on every check | `TOKEN` is not from a client in `IGV_PROXY_ALLOWED_CLIENT_IDS`, or has expired. The proxy logs `Refusing a token issued to a client that is not allowed`. |
 | `403` | You or the bucket are not in the access map the proxy loaded. The proxy logs `Refused <email> access to <bucket>`. It reloads the map every 5 minutes; restart it to reload now. |
 | `502` | The proxy service account cannot read the bucket, or `CRAM` includes the bucket name. |

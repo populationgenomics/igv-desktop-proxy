@@ -4,7 +4,9 @@ from http import HTTPStatus
 import httpx
 
 PROXY_TOKEN = 'proxy-sa-token'  # noqa: S105
-USERINFO_HOST = 'www.googleapis.com'
+TOKENINFO_HOST = 'oauth2.googleapis.com'
+ALLOWED_CLIENT_ID = 'cpg-igv.apps.googleusercontent.com'
+OTHER_CLIENT_ID = 'someone-elses-app.apps.googleusercontent.com'
 
 
 class SingleChunkStream(httpx.AsyncByteStream):
@@ -24,11 +26,17 @@ def streaming_response(status: HTTPStatus, data: bytes = b'', **kwargs: object) 
     return httpx.Response(status, stream=SingleChunkStream(data), **kwargs)  # type: ignore[arg-type]
 
 
-def userinfo_response(**overrides: object) -> dict:
-    """Return a valid userinfo payload."""
+def tokeninfo_response(**overrides: object) -> dict:
+    """Return a valid tokeninfo payload for an access token issued to the allowed client."""
     payload: dict[str, object] = {
+        'azp': ALLOWED_CLIENT_ID,
+        'aud': ALLOWED_CLIENT_ID,
+        'sub': '110000000000000000001',
+        'scope': 'openid https://www.googleapis.com/auth/userinfo.email',
+        'exp': '1744687132',
+        'expires_in': '3568',
         'email': 'alice@example.com',
-        'email_verified': True,
+        'email_verified': 'true',
     }
     payload.update(overrides)
     return payload
@@ -37,7 +45,7 @@ def userinfo_response(**overrides: object) -> dict:
 class ProxyTransport(httpx.MockTransport):
     """A mock transport standing in for everything the proxy talks to over HTTP.
 
-    Routes userinfo vs GCS by host and records every request, so tests can assert nothing reached
+    Routes tokeninfo vs GCS by host and records every request, so tests can assert nothing reached
     GCS when a request was refused.
     """
 
@@ -45,7 +53,7 @@ class ProxyTransport(httpx.MockTransport):
         """Start with a valid token and a successful GCS response."""
         super().__init__(self._handle)
         self.requests: list[httpx.Request] = []
-        self.userinfo: dict = userinfo_response()
+        self.tokeninfo: dict = tokeninfo_response()
         self.gcs_handler: Callable[[httpx.Request], httpx.Response] = lambda _request: streaming_response(
             HTTPStatus.OK,
             b'fake data',
@@ -53,11 +61,12 @@ class ProxyTransport(httpx.MockTransport):
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
-        if request.url.host == USERINFO_HOST:
-            return httpx.Response(HTTPStatus.OK, json=self.userinfo)
+        if request.url.host == TOKENINFO_HOST:
+            status = HTTPStatus.BAD_REQUEST if 'error' in self.tokeninfo else HTTPStatus.OK
+            return httpx.Response(status, json=self.tokeninfo)
         return self.gcs_handler(request)
 
     @property
     def gcs_requests(self) -> list[httpx.Request]:
         """Return only the requests the proxy sent upstream to GCS."""
-        return [request for request in self.requests if request.url.host != USERINFO_HOST]
+        return [request for request in self.requests if request.url.host != TOKENINFO_HOST]
