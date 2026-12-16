@@ -39,12 +39,17 @@ This project uses [`uv`](https://docs.astral.sh/uv/) for fast Python dependency 
 
     ```bash
     export IGV_PROXY_CONFIG_PROJECT="<gcp-project-holding-the-igv-proxy-config-secret>"
+    export IGV_PROXY_ALLOWED_CLIENT_IDS="<cpg-igv-oauth-client-id>[,<another-client-id>]"
     ```
 
-    Required; the server refuses to start without it. It is the project holding the
-    `igv-proxy-config` secret, which maps each permitted user to the buckets they may read. It is
-    explicit rather than inferred from your credentials, which would silently point at your own
-    gcloud project.
+    Both are required; the server refuses to start without them.
+
+    `IGV_PROXY_CONFIG_PROJECT` is the project holding the `igv-proxy-config` secret, which maps
+    each permitted user to the buckets they may read. It is explicit rather than inferred from your
+    credentials, which would silently point at your own gcloud project.
+
+    `IGV_PROXY_ALLOWED_CLIENT_IDS` lists the OAuth client IDs whose access tokens the proxy accepts:
+    CPG's IGV clients, as served by the OAuth provisioning URL. See [How access is granted](#how-access-is-granted).
 
     You also need application default credentials with read access to that secret and to the
     buckets you want to serve: `gcloud auth application-default login`.
@@ -64,6 +69,7 @@ For the `dev` and `prod` environments. Set the following env variables to work.
 
 ```bash
 export PULUMI_CONFIG_APP_DOMAIN="<app-domain-here>"
+export PULUMI_CONFIG_ALLOWED_CLIENT_IDS="<comma-separated-cpg-igv-oauth-client-ids>"
 export PULUMI_CONFIG_GCP_PROJECT="<gcp-project-here>"
 export PULUMI_CONFIG_GCP_REGION="australia-southeast1"
 ```
@@ -78,10 +84,21 @@ That secret is built by cpg-infrastructure from the `igv-desktop-access` key in 
 `members.yaml`. To grant someone access, add their email to that list — the proxy picks the change
 up within `ACCESS_LIST_TTL_SECS` (5 minutes).
 
-The proxy does not check which application the caller's access token was issued to: anyone in the
-map can read the buckets they are listed against with any Google access token they hold, not only
-one minted by IGV. Reaching the data outside IGV is not intended, but it is accepted — the access
-map, not the calling application, is the control.
+The proxy resolves identity with Google's `tokeninfo` endpoint and accepts a token only if both
+its authorised party (`azp`) and audience (`aud`) are in `IGV_PROXY_ALLOWED_CLIENT_IDS`: CPG's own
+IGV OAuth clients, served to IGV by the OAuth provisioning URL. A token any other application
+obtained for a listed user, including one from IGV's built-in default client, gets a 401. Without
+this, any app a listed user signs in to with Google could replay their token to read their data.
+A cached identity never outlives the token it came from.
+
+Residual risks:
+
+- IGV Desktop is a public OAuth client: its client ID and secret ship in the provisioning
+  config, so any program the user runs and consents to can mint tokens that pass. Pinning the
+  client keeps out other applications' tokens; it does not prove the caller is the IGV binary.
+- Identity is still bound to the `email` claim. The token's stable subject ID (`sub`) is logged
+  alongside the email at each validation, so an address re-registered to a different Google
+  account can be traced, but it is not yet enforced.
 
 A user who holds personal IAM on a bucket does not need the proxy at all: IGV Desktop has native
 Google/GCS support. The proxy exists for people who deliberately have no personal IAM, so that

@@ -49,3 +49,11 @@ def format_redis_key(prefix: str | None, key: str) -> str | None:
     if is_none(prefix):
         return key
     return f'{prefix}:{key}'
+
+
+def mask_email(email: str) -> str:
+    """Return the email with all but the first character of its local part hidden, for logging."""
+    local, at, domain = email.partition('@')
+    if not at or not local:
+        return '***'
+    return f'{local[0]}***@{domain}'
