@@ -21,15 +21,18 @@ LOCK_POLL_SLEEP_S = 0.1
 
 BUDGET_PREFIX = 'budget'
 LOCK_PREFIX = 'lock'
-# v2 caches the verified email; a new prefix keeps it apart from v1 entries, which cached a different ID
-TOKEN_HASH_PREFIX = 'token_hash_v2'  # noqa: S105
+# v3 caches only tokens issued to an allowed OAuth client; a new prefix drops v2 entries, which were not checked
+TOKEN_HASH_PREFIX = 'token_hash_v3'  # noqa: S105
 
 # identity verification
-USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo'
-TOKEN_CACHE_TTL_SECS = 3600  # an access token's maximum lifetime
+# Access tokens are opaque, so they can't be checked locally; tokeninfo is Google's only introspection
+TOKENINFO_URL = 'https://oauth2.googleapis.com/tokeninfo'
+TOKEN_CACHE_TTL_SECS = 3600  # an access token's maximum lifetime; a token's own expiry caps it further
 
 # required deployment configuration (Cloud Run env vars)
 IGV_PROXY_CONFIG_PROJECT_ENV = 'IGV_PROXY_CONFIG_PROJECT'
+# Comma-separated OAuth client IDs whose access tokens the proxy accepts (CPG's IGV clients)
+IGV_PROXY_ALLOWED_CLIENT_IDS_ENV = 'IGV_PROXY_ALLOWED_CLIENT_IDS'
 
 # access map (igv-proxy-config secret)
 IGV_PROXY_CONFIG_SECRET_ID = 'igv-proxy-config'  # noqa: S105  # fixed by SET-1249, not a deployment choice

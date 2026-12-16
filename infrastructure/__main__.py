@@ -13,6 +13,7 @@ _gcp_region = os.environ['PULUMI_CONFIG_GCP_REGION']
 _gcp_project = os.environ['PULUMI_CONFIG_GCP_PROJECT']
 _app_domain = os.environ['PULUMI_CONFIG_APP_DOMAIN']
 _private_config_stack = os.environ['PULUMI_CONFIG_PRIVATE_CONFIG_STACK']
+_allowed_client_ids = os.environ['PULUMI_CONFIG_ALLOWED_CLIENT_IDS']
 _deployer_service_account_name = os.environ['DEPLOY_SERVICE_ACCOUNT_NAME']
 
 gcp_provider = gcp.Provider('gcp', project=_gcp_project, region=_gcp_region)
@@ -235,6 +236,11 @@ cloud_run = gcp.cloudrunv2.Service(
                     gcp.cloudrunv2.ServiceTemplateContainerEnvArgs(
                         name='IGV_PROXY_CONFIG_PROJECT',
                         value=_gcp_project,
+                    ),
+                    # OAuth client IDs whose access tokens the proxy accepts: CPG's IGV clients only
+                    gcp.cloudrunv2.ServiceTemplateContainerEnvArgs(
+                        name='IGV_PROXY_ALLOWED_CLIENT_IDS',
+                        value=_allowed_client_ids,
                     ),
                 ],
                 ports=gcp.cloudrunv2.ServiceTemplateContainerPortsArgs(

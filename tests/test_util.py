@@ -1,7 +1,7 @@
 import pytest
 from starlette.datastructures import Headers
 
-from server.utils.helpers import build_gcs_headers, get_byte_range, get_headers, is_none
+from server.utils.helpers import build_gcs_headers, get_byte_range, get_headers, is_none, mask_email
 
 
 def test_get_byte_range():
@@ -100,3 +100,18 @@ def test_build_gcs_headers_sets_authorization_when_the_caller_sent_none():
         'Range': 'bytes=0-100',
         'Authorization': 'Bearer proxy-token',
     }
+
+
+@pytest.mark.parametrize(
+    ('email', 'masked'),
+    [
+        ('alice@example.com', 'a***@example.com'),
+        ('a@example.com', 'a***@example.com'),
+        ('not-an-email', '***'),
+        ('@example.com', '***'),
+        ('', '***'),
+    ],
+)
+def test_mask_email(email: str, masked: str):
+    """Test only the first character of the local part and the domain survive masking."""
+    assert mask_email(email) == masked

@@ -16,9 +16,11 @@ from server.services.user_identity import UserIdentityResolver
 from server.utils.connections import (
     create_redis_pool,
     get_access_list,
+    get_allowed_client_ids,
     get_httpx_client,
     get_proxy_credentials,
     get_redis_client,
+    read_allowed_client_ids,
     read_config_project_id,
 )
 from server.utils.constants import (
@@ -48,6 +50,7 @@ logging.basicConfig(
 async def lifespan(_app: FastAPI):
     """Define application lifespan. Config or access map failures propagate, failing the deploy."""
     config_project_id = read_config_project_id()
+    _app.state.allowed_client_ids = read_allowed_client_ids()
     _app.state.proxy_credentials = ProxyCredentials()
 
     _app.state.access_list = IgvProxyAccessList(project_id=config_project_id)
@@ -81,12 +84,14 @@ class ProxyClients:
         redis_client: RateLimitRedisClient = Depends(get_redis_client),
         access_list: IgvProxyAccessList = Depends(get_access_list),
         proxy_credentials: ProxyCredentials = Depends(get_proxy_credentials),
+        allowed_client_ids: frozenset[str] = Depends(get_allowed_client_ids),
     ) -> None:
         """Hold the injected clients."""
         self.httpx_client = httpx_client
         self.redis_client = redis_client
         self.access_list = access_list
         self.proxy_credentials = proxy_credentials
+        self.allowed_client_ids = allowed_client_ids
 
     async def authorize(self, user_token: str, bucket: str, headers: dict) -> tuple[str, dict[str, str]]:
         """Refuse the caller unless they may read this bucket; return their email and the GCS headers."""
@@ -94,6 +99,7 @@ class ProxyClients:
             redis_client=self.redis_client,
             http_client=self.httpx_client,
             user_token=user_token,
+            allowed_client_ids=self.allowed_client_ids,
         ).resolve()
         await authorize_bucket_access(self.access_list, email, bucket)
 

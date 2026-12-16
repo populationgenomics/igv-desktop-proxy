@@ -11,7 +11,7 @@ from server.utils.constants import (
     INDEX_FILE_SUFFIXES,
     REQUEST_URL_PARTS,
 )
-from server.utils.helpers import get_byte_range
+from server.utils.helpers import get_byte_range, mask_email
 
 
 def validate_and_parse_path(full_path: str) -> tuple[str, str]:
@@ -47,7 +47,7 @@ async def authorize_bucket_access(access_list: IgvProxyAccessList, email: str, b
     if await access_list.is_allowed(email, bucket):
         return
 
-    logging.info(f'Refused {email} access to {bucket}: not in the IGV proxy access map.')
+    logging.info(f'Refused {mask_email(email)} access to {bucket}: not in the IGV proxy access map.')
     raise HTTPException(HTTPStatus.FORBIDDEN, detail=FORBIDDEN_DETAIL)
 
 
