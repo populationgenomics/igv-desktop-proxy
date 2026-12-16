@@ -27,7 +27,7 @@ class _CallbackHandler(BaseHTTPRequestHandler):
 
     params: dict[str, str] = {}  # noqa: RUF012  # one request per run, read back by main()
 
-    def do_GET(self) -> None:  # noqa: N802  # the name BaseHTTPRequestHandler dispatches to
+    def do_GET(self) -> None:  # the name BaseHTTPRequestHandler dispatches to
         """Record the redirect's query parameters and tell the user they can close the tab."""
         query = urllib.parse.urlparse(self.path).query
         _CallbackHandler.params = {key: values[0] for key, values in urllib.parse.parse_qs(query).items()}
@@ -53,15 +53,21 @@ def main(credentials_path: str) -> str:
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
     state = secrets.token_urlsafe(16)
 
-    auth_url = client['auth_uri'] + '?' + urllib.parse.urlencode({
-        'client_id': client['client_id'],
-        'redirect_uri': redirect_uri,
-        'response_type': 'code',
-        'scope': SCOPE,
-        'state': state,
-        'code_challenge': challenge,
-        'code_challenge_method': 'S256',
-    })
+    auth_url = (
+        client['auth_uri']
+        + '?'
+        + urllib.parse.urlencode(
+            {
+                'client_id': client['client_id'],
+                'redirect_uri': redirect_uri,
+                'response_type': 'code',
+                'scope': SCOPE,
+                'state': state,
+                'code_challenge': challenge,
+                'code_challenge_method': 'S256',
+            },
+        )
+    )
     sys.stderr.write(f'Opening the Google sign-in page. If it does not open, visit:\n{auth_url}\n')
     webbrowser.open(auth_url)
 
