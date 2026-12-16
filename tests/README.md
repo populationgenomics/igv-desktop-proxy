@@ -88,5 +88,5 @@ docker rm -f igv-dsk-proxy-test
 | `gcloud` hangs | DNS. `dig +short oauth2.googleapis.com` should answer instantly. |
 | `iam.serviceAccounts.getAccessToken denied` | You lack Token Creator on the service account. Ask a dev project admin. |
 | `401` on every check | `TOKEN` is not from a client in `IGV_PROXY_ALLOWED_CLIENT_IDS`, or has expired. The proxy logs `Refusing a token issued to a client that is not allowed`. |
-| `403` | You or the bucket are not in the access map the proxy loaded. The proxy logs `Refused <email> access to <bucket>`. It reloads the map every 5 minutes; restart it to reload now. |
+| `403` | You or the bucket are not in the access map the proxy loaded. The proxy logs `Refused <masked email, e.g. a***@example.com> access to <bucket>`. It reloads the map every 5 minutes; restart it to reload now. |
 | `502` | The proxy service account cannot read the bucket, or `CRAM` includes the bucket name. |

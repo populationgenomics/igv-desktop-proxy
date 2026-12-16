@@ -16,7 +16,7 @@ from server.utils.constants import (
     TOKEN_HASH_PREFIX,
     TOKENINFO_URL,
 )
-from server.utils.helpers import is_none
+from server.utils.helpers import is_none, mask_email
 
 
 def verify_token_info(token_info: dict, allowed_client_ids: Collection[str]) -> tuple[str, int]:
@@ -58,7 +58,7 @@ def verify_token_info(token_info: dict, allowed_client_ids: Collection[str]) -> 
         raise HTTPException(HTTPStatus.UNAUTHORIZED)
 
     # sub is stable where the email is not: logged so a re-registered address can be traced
-    logging.info(f'Verified access token. email={email} sub={token_info.get("sub")} azp={azp}')
+    logging.info(f'Verified access token. email={mask_email(email)} sub={token_info.get("sub")} azp={azp}')
     return email, expires_in
 
 

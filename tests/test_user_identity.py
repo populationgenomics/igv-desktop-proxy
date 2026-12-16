@@ -256,7 +256,7 @@ class TestUserIdentityResolver:
         """Test sub is logged, so an email re-registered to another account can be traced."""
         with caplog.at_level('INFO'):
             verify(tokeninfo_response())
-        assert 'email=alice@example.com sub=110000000000000000001' in caplog.text
+        assert 'email=a***@example.com sub=110000000000000000001' in caplog.text
 
     def test_verify_rejects_a_token_with_no_email(self):
         """Test a token granted without the email scope is refused, not silently unauthorized."""
