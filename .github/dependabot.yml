@@ -1,0 +1,50 @@
+# Dependabot config.
+#
+# Security updates are bundled into one PR per ecosystem.
+# see: https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-security-updates#about-grouped-security-updates
+# Routine version updates are bundled into one minor/patch PR
+# and one major PR per ecosystem.
+#
+# Dependabot only reads this file from the default branch (main), so it takes
+# effect once merged there. Version updates target dev; security updates
+# ignore target-branch and always target main.
+
+version: 2
+
+updates:
+  # Root uv.lock also covers the stats_exporter workspace member.
+  - package-ecosystem: "uv"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+    groups:
+      uv-security:
+        applies-to: security-updates
+        patterns: ["*"]
+      uv-minor-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      uv-major:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["major"]
+
+  - package-ecosystem: "docker"
+    directory: "/infrastructure"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+    groups:
+      docker:
+        patterns: ["*"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns: ["*"]
